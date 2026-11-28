@@ -1,0 +1,6 @@
+:root{color-scheme:light dark;font:16px/1.55 system-ui,sans-serif}
+body{max-width:760px;margin:32px auto;padding:0 18px}
+canvas{display:block;width:100%;height:auto;background:#e4eef6;border:1px solid #8ba0b6;border-radius:8px;image-rendering:pixelated;touch-action:none}
+button{font:inherit;padding:8px 14px;margin:4px;cursor:pointer}
+a{color:inherit} code{font-size:.92em} .sheet{image-rendering:pixelated;width:256px;max-width:100%;background:#e4eef6}
+.controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:12px 0}

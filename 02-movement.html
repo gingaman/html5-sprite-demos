@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>02 — Sprite movement</title><link rel="stylesheet" href="style.css">
+<a href="index.html">All demonstrations</a>
+<h1>02 — Movement and collision detection</h1>
+<p>Use arrow keys, WASD, or tap the playfield to move the highlighted robot. Other robots move independently. Red boxes indicate collisions.</p>
+<canvas id="scene" width="640" height="360" aria-label="Interactive robot collision demonstration"></canvas>
+<div class="controls"><button id="pause">Pause</button><button id="reset">Reset</button><label><input id="boxes" type="checkbox" checked> Show collision boxes</label></div>
+<p id="status" aria-live="off">Loading artwork…</p>
+<p>Each sprite stores its own position and velocity. The animation loop updates positions using elapsed seconds and tests axis-aligned bounding boxes (AABB).</p>
+<script>
+"use strict";
+const canvas = document.querySelector("#scene"), ctx = canvas.getContext("2d");
+const sheet = new Image(), size = 64, frameSize = 32;
+const keys = new Set(), status = document.querySelector("#status");
+const controls = ["arrowleft","arrowright","arrowup","arrowdown","w","a","s","d"];
+let sprites, target, paused = false, last = null, ready = false;
+ctx.imageSmoothingEnabled = false;
+function reset() {
+  sprites = [
+    {x:40,y:145,vx:0,vy:0,phase:0},
+    {x:260,y:50,vx:95,vy:60,phase:.15},
+    {x:480,y:235,vx:-80,vy:-75,phase:.3},
+    {x:310,y:180,vx:-60,vy:90,phase:.45}
+  ];
+  target = null;
+}
+reset();
+function overlaps(a,b) {
+  return a.x < b.x+size && a.x+size > b.x &&
+         a.y < b.y+size && a.y+size > b.y;
+}
+function clamp(n,lo,hi) { return Math.max(lo,Math.min(hi,n)); }
+function update(dt) {
+  const p = sprites[0];
+  let dx = Number(keys.has("arrowright")||keys.has("d"))-Number(keys.has("arrowleft")||keys.has("a"));
+  let dy = Number(keys.has("arrowdown")||keys.has("s"))-Number(keys.has("arrowup")||keys.has("w"));
+  if (dx||dy) target = null;
+  if (target) {
+    dx = target.x-p.x; dy = target.y-p.y;
+    if (Math.hypot(dx,dy) <= 160*dt) { p.x=target.x; p.y=target.y; target=null; dx=dy=0; }
+  }
+  const mag = Math.hypot(dx,dy);
+  p.vx = mag ? 160*dx/mag : 0; p.vy = mag ? 160*dy/mag : 0;
+  for (const [i,s] of sprites.entries()) {
+    s.x += s.vx*dt; s.y += s.vy*dt;
+    if (i && (s.x<0 || s.x>canvas.width-size)) s.vx *= -1;
+    if (i && (s.y<0 || s.y>canvas.height-size)) s.vy *= -1;
+    s.x = clamp(s.x,0,canvas.width-size); s.y = clamp(s.y,0,canvas.height-size);
+    if (s.vx || s.vy) s.phase += dt;
+  }
+}
+function draw() {
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  let pairs = 0;
+  const hits = new Set();
+  for(let i=0;i<sprites.length;i++) for(let j=i+1;j<sprites.length;j++) {
+    if(overlaps(sprites[i],sprites[j])) { hits.add(i); hits.add(j); pairs++; }
+  }
+  for(const [i,s] of sprites.entries()) {
+    const frame = Math.floor(s.phase*6)%4;
+    ctx.drawImage(sheet,frame*frameSize,0,frameSize,frameSize,s.x,s.y,size,size);
+    if(document.querySelector("#boxes").checked) {
+      ctx.strokeStyle = hits.has(i) ? "#c32222" : i===0 ? "#067447" : "#63788d";
+      ctx.lineWidth = hits.has(i)||i===0 ? 3 : 1;
+      ctx.strokeRect(s.x,s.y,size,size);
+    }
+  }
+  status.textContent = sprites.length+" sprites | "+pairs+" overlapping pair(s)";
+}
+function tick(now) {
+  const dt = last===null ? 0 : Math.min((now-last)/1000,.05); last=now;
+  if(!paused) update(dt);
+  draw(); requestAnimationFrame(tick);
+}
+window.addEventListener("keydown",e=>{
+  const k=e.key.toLowerCase(); if(!controls.includes(k)||e.target.matches("input,button")) return;
+  keys.add(k); e.preventDefault();
+});
+window.addEventListener("keyup",e=>keys.delete(e.key.toLowerCase()));
+window.addEventListener("blur",()=>keys.clear());
+canvas.addEventListener("pointerdown",e=>{
+  const r=canvas.getBoundingClientRect();
+  target={x:clamp((e.clientX-r.left)*canvas.width/r.width-size/2,0,canvas.width-size),
+          y:clamp((e.clientY-r.top)*canvas.height/r.height-size/2,0,canvas.height-size)};
+});
+document.querySelector("#pause").onclick=e=>{paused=!paused;e.target.textContent=paused?"Play":"Pause";};
+document.querySelector("#reset").onclick=reset;
+sheet.onload=()=>{ready=true;requestAnimationFrame(tick);};
+sheet.onerror=()=>status.textContent="Cannot load robot-sheet.png";
+sheet.src="robot-sheet.png";
+</script></html>
